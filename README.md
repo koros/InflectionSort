@@ -16,13 +16,19 @@ Here r is the number of disjoint natural runs, and n is the input length. All ve
 
 ## Animations
 
-[Open the animation source](docs/index.html). To run locally:
+[Open the live demo](https://koros.github.io/InflectionSort/) or [view the animation source](docs/index.html). To run locally:
 
 ```sh
 python3 -m http.server 8000 --directory docs
 ```
 
-Visit http://localhost:8000. Choose a version, edit the array, and use Play, Pause, Previous or Next. Enable GitHub Pages from the main branch /docs folder to host the same visualizer.
+Visit http://localhost:8000. Choose a version, edit the array, and use Play, Pause, Previous or Next.
+
+## GitHub Pages deployment
+
+The [Pages workflow](.github/workflows/pages.yml) tests all five algorithms and publishes `docs/` on every push to `main`. No build step or dependencies are needed. Asset URLs are relative so the demo works under the repository's `/InflectionSort/` path.
+
+In repository **Settings → Pages**, set **Source** to **GitHub Actions** once. The **Deploy demo to GitHub Pages** workflow can also be run manually from the Actions tab on `main`. A failed test prevents deployment; the previous successful deployment stays live. The deployment job exposes the published demo URL in its `github-pages` environment.
 
 ## Principles
 
