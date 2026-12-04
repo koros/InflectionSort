@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inflection Sort — Interactive Lab</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#17243a;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{margin:8px 0;font-size:clamp(26px,5vw,42px)}header p{color:#56657b}section{background:white;border:1px solid #dce2ec;border-radius:14px;padding:18px;margin:16px 0}label{display:block;font-weight:600;margin:10px 0 5px}input,select,button{font:inherit;border:1px solid #b8c5d6;border-radius:8px;padding:9px;background:white;color:inherit}input[type=text],select{width:100%}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button.primary{background:#174e9a;color:#fff;border-color:#174e9a}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #81b5fa} .controls,.legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.legend{font-size:13px;color:#56657b}.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.stat{background:#f1f5fa;padding:12px;border-radius:8px}.stat strong{display:block;font-size:22px}.stat small{color:#56657b}svg{width:100%;height:auto;display:block}#output{display:flex;flex-wrap:wrap;gap:5px;min-height:35px}.tile{padding:6px 9px;border-radius:5px;background:#e0f3e9;font-variant-numeric:tabular-nums}#status{min-height:48px;font-weight:600}#seek{width:100%}#error{color:#b42318}footer{color:#56657b;font-size:13px}p{line-height:1.5}
+</style></head><body><main>
+<header><small>ALGORITHM RESEARCH / INTERACTIVE LAB</small><h1>Inflection Sort</h1><p>From natural runs to bidirectional, dual-pivot and N-pivot merging.</p></header>
+<section>
+<label for="version">Algorithm version</label><select id="version"><option value="1">V1 · Sequential inflection merge</option><option value="2">V2 · Balanced merge</option><option value="3">V3 · Bidirectional merge</option><option value="4" selected>V4 · Dual-pivot / four-way</option><option value="5">V5 · N-pivot / multi-way</option></select>
+<p id="description"></p>
+<label for="array">Input (up to 64 finite numbers)</label><input id="array" type="text" value="1, 4, 9, 6, 3, 10, 7, 2, 5, 8">
+<div class="controls" style="margin-top:10px"><button id="load" class="primary">Load</button><button data-preset="random">Random</button><button data-preset="ascending">Ascending</button><button data-preset="descending">Descending</button><button data-preset="zigzag">Zigzag</button></div><p id="error" role="alert"></p>
+</section>
+<section>
+<div class="legend"><span><i class="swatch" style="background:#158b71"></i>Forward ↑</span><span><i class="swatch" style="background:#d48425"></i>Backward ↓</span><span><i class="swatch" style="background:#2458a8"></i>Selected</span><span>● Candidate head</span></div>
+<svg id="plot" viewBox="0 0 720 230" role="img" aria-label="Array values, run directions and active pointers"></svg>
+<p id="status" aria-live="polite"></p><label>Current merge output</label><div id="output"></div>
+<label for="seek" id="step">Step 0</label><input type="range" id="seek" min="0" value="0">
+<div class="controls"><button id="reset">Reset</button><button id="prev">Previous</button><button id="play" class="primary">Play</button><button id="next">Next</button><label for="speed" style="margin:0">Speed</label><select id="speed" style="width:auto"><option value="900">Slow</option><option value="350" selected>Normal</option><option value="100">Fast</option></select></div>
+</section>
+<section><div class="stats" id="stats"></div><p>Counts include merge candidate comparisons and merge writes only; detection, reversals, tracing and other memory operations are excluded.</p></section>
+<footer>Educational prototype. Run boundaries are disjoint; the four-way version supports up to two one-turn structures per merge. Novelty and speed improvements remain unverified.</footer></main>
+<script type="module">
+import {sortSteps} from './algorithms.js';
+const $=id=>document.getElementById(id), descriptions=['','Grow a sorted prefix one natural run at a time.','Merge adjacent runs in balanced pairs.','Read descending paths backwards instead of reversing them.','Fuse up to four paths per merge using a cached winner tree.','Merge every discovered path directly to final output.'];
+let frames=[],step=0,timer=null;
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='Play';}
+function render(){
+ const f=frames[step],a=f.array,n=a.length,lo=Math.min(0,...a),hi=Math.max(1,...a),span=hi-lo||1,w=680/Math.max(n,1),y=v=>185-145*(v-lo)/span;
+ const bars=a.map((v,i)=>{const r=f.runs.find(r=>i>=r.s&&i<r.e),x=20+i*w,base=y(0),top=y(v),fill=i===f.selected?'#2458a8':r?r.d===1?'#158b71':'#d48425':'#a6b4c7';return '<rect x="'+(x+2)+'" y="'+Math.min(base,top)+'" width="'+Math.max(2,w-4)+'" height="'+Math.max(2,Math.abs(base-top))+'" rx="2" fill="'+fill+'"/>'+ (n<=32?'<text x="'+(x+w/2)+'" y="205" text-anchor="middle" font-size="12">'+v+'</text>':'')+(f.active.includes(i)?'<circle cx="'+(x+w/2)+'" cy="20" r="4" fill="#2458a8"/>':'');}).join('');
+ $('plot').innerHTML='<line x1="20" x2="700" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#bbc6d3"/>'+bars+f.runs.map(r=>'<text x="'+(20+(r.s+r.e)*w/2)+'" y="224" text-anchor="middle" font-size="12" fill="#56657b">'+(r.d===1?'→':'←')+'</text>').join('');
+ const messages={initial:'Ready to scan from left to right.',detect:'Detected a monotonic run.',reverse:'Normalise a descending run (or finish a descending-only input).',select:'Select '+a[f.selected]+' and advance only the winning pointer.',merge:'Merged group written back in ascending order.',done:'Sorting complete.'};
+ $('status').textContent=messages[f.kind];$('output').replaceChildren(...(f.output||[]).map(v=>{const e=document.createElement('span');e.className='tile';e.textContent=v;return e;}));
+ $('seek').value=step;$('step').textContent='Step '+step+' / '+(frames.length-1);$('prev').disabled=step===0;$('next').disabled=step===frames.length-1;
+ $('stats').innerHTML=Object.entries(f.stats).map(([k,v])=>'<div class="stat"><strong>'+v+'</strong><small>'+({comparisons:'Comparisons',outputWrites:'Output writes',copyWrites:'Copy-back writes',merges:'Merges'}[k])+'</small></div>').join('');
+}
+function load(){stop();try{const a=$('array').value.trim().split(/[\s,]+/).filter(Boolean).map(Number);if(!a.length||a.length>64||!a.every(Number.isFinite))throw Error('Enter 1–64 finite numbers.');const v=Number($('version').value);$('description').textContent=descriptions[v];frames=[{array:a,runs:[],active:[],kind:'initial',stats:{comparisons:0,outputWrites:0,copyWrites:0,merges:0}},...sortSteps(a,v)];step=0;$('seek').max=frames.length-1;$('error').textContent='';render();}catch(e){$('error').textContent=e.message;}}
+function tick(){if(step>=frames.length-1){stop();return;}step++;render();timer=setTimeout(tick,Number($('speed').value));}
+$('play').onclick=()=>{if(timer){stop();return;}if(step===frames.length-1)step=0;$('play').textContent='Pause';timer=setTimeout(tick,0);};
+$('load').onclick=load;$('version').onchange=load;$('seek').oninput=()=>{stop();step=Number($('seek').value);render();};$('reset').onclick=()=>{stop();step=0;render();};$('prev').onclick=()=>{stop();step=Math.max(0,step-1);render();};$('next').onclick=()=>{stop();step=Math.min(frames.length-1,step+1);render();};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{const p=b.dataset.preset;let a=Array.from({length:16},(_,i)=>p==='ascending'?i+1:p==='descending'?16-i:p==='zigzag'?i%2?16-(i>>1):1+(i>>1):Math.floor(Math.random()*30));$('array').value=a.join(', ');load();});
+window.addEventListener('pagehide',stop);load();
+</script></body></html>
